@@ -1,0 +1,11 @@
+temp_resource/
+.dev/
+data/
+.DS_Store
+node_modules/
+dist/
+playwright-report/
+test-results/
+.env*
+*.db*
+*.test
