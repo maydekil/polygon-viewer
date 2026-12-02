@@ -74,7 +74,7 @@ function App() {
     setAddress("");
     setHits([]);
     atlas.current?.clear();
-    atlas.current?.ask({ kind: "fit", zone: state.zone });
+    atlas.current?.focusJakarta();
   };
   const change = (next: typeof defaults) => {
     setStyle(next);
@@ -152,14 +152,14 @@ function App() {
                   aria-selected={tab === name}
                   onClick={() => setTab(name)}
                 >
-                  {name}
+                  {name === "Kode" ? "Unit Zone" : name}
                 </button>
               ))}
             </div>
             <form onSubmit={submit}>
               <label htmlFor="search">
                 {tab === "Kode"
-                  ? "Kode polygon"
+                  ? "Unit Zone"
                   : tab === "Alamat"
                     ? "Alamat atau tempat"
                     : "Latitude, longitude"}
@@ -269,7 +269,7 @@ function App() {
             {state.point && tab !== "Kode" && <output>{state.point}</output>}
             {state.matches.length > 0 && (
               <label>
-                Polygon cocok
+                Unit Zone yang cocok
                 <select
                   value={
                     state.selectedId ?? ""
@@ -414,10 +414,10 @@ function App() {
         <div className="canvas">
           <div ref={host} id="map" aria-label="Peta polygon" aria-busy={state.loading} />
           {state.loading && (
-            <div className="map-loading" aria-hidden="true">
+            <div className={state.preview ? "map-loading with-preview" : "map-loading"} aria-hidden="true">
               <div className="map-loading-label">
                 <span className="map-spinner" />
-                <strong>Memuat data polygon…</strong>
+                <strong>{state.preview ? "Pratinjau tersimpan · menyiapkan peta interaktif…" : "Memuat data polygon…"}</strong>
                 {state.bytes > 0 && <small>{(state.bytes / 1048576).toFixed(1)} MiB diterima</small>}
               </div>
             </div>

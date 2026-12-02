@@ -25,7 +25,7 @@ test("daily snapshot is reused, then replaced once for two concurrent tabs", asy
   await Promise.all([page.reload(), second.goto("/")]);
   for (const tab of [page, second]) {
     await expect(tab.locator("footer")).toContainText("Dataset siap");
-    await tab.getByLabel("Kode polygon").fill("DAY-2");
+    await tab.getByLabel("Unit Zone", { exact: true }).fill("DAY-2");
     await tab.getByRole("button", {name: "Cari", exact: true}).click();
     await expect(tab.locator("footer")).toContainText("Fokus: DAY-2");
   }
@@ -82,7 +82,7 @@ test("API is the only dataset source and failed reload preserves the map", async
   await reload.click();
   await expect(footer).toContainText("Gagal");
   await expect(page.locator(".map-loading")).toHaveCount(0);
-  await page.getByLabel("Kode polygon").fill(item.code);
+  await page.getByLabel("Unit Zone", { exact: true }).fill(item.code);
   await page.getByRole("button", {name: "Cari", exact: true}).click();
   await expect(footer).toContainText("Fokus: API-01");
 });

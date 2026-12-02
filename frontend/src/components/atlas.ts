@@ -1,5 +1,6 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { readPreview, writePreview } from "../services/mapPreview";
 import type {
   Bounds,
   Command,
@@ -11,6 +12,7 @@ import type {
 
 export const initial = {
   loading: true,
+  preview: false,
   status: "Menyiapkan peta",
   bytes: 0,
   zones: [] as string[],
@@ -75,6 +77,10 @@ export class Atlas {
   private sequence = 0;
   private latest = new Map<string, number>();
   private timer = 0;
+  private revision = 0;
+  private version: string | null = null;
+  private preview?: L.ImageOverlay;
+  private previewUrl = "";
   private tile?: L.TileLayer;
   private marker?: L.Marker;
   private selected: Item | null = null;
@@ -90,7 +96,8 @@ export class Atlas {
       preferCanvas: true,
       zoomSnap: 0.25,
       zoomControl: false,
-    }).fitBounds(jakarta);
+    });
+    this.focusJakarta();
     L.control.zoom({ position: "topright" }).addTo(this.map);
     L.control.scale({ imperial: false }).addTo(this.map);
     this.basemap(layers[0]);
@@ -149,6 +156,20 @@ export class Atlas {
       { type: "module" },
     );
     this.pending = worker;
+    if (force) this.dropPreview();
+    else if (!this.active) {
+      let moved = false;
+      const onMove = () => { moved = true; };
+      this.map.once("movestart", onMove);
+      void readPreview().then(snapshot => {
+        this.map.off("movestart", onMove);
+        if (!snapshot || moved || this.disposed || this.pending !== worker) return;
+        this.map.setView(snapshot.camera.center, snapshot.camera.zoom, { animate: false });
+        this.previewUrl = URL.createObjectURL(snapshot.blob);
+        this.preview = L.imageOverlay(this.previewUrl, snapshot.camera.bounds, { className: "polygon-preview" }).addTo(this.map);
+        this.patch({ preview: true });
+      });
+    }
     this.patch({
       loading: true,
       bytes: 0,
@@ -158,6 +179,7 @@ export class Atlas {
       if (this.pending === worker) {
         worker.terminate();
         this.pending = undefined;
+        this.dropPreview();
         this.patch({ loading: false, status: "Gagal: " + message });
       }
     };
@@ -179,6 +201,8 @@ export class Atlas {
         this.active = worker;
         this.pending = undefined;
         this.activeId = generation;
+        this.version = data.version;
+        if (data.source !== "cache") this.dropPreview();
         this.clear();
         this.removeShapes();
         this.patch({
@@ -189,9 +213,6 @@ export class Atlas {
           status: data.source === "cache" ? "Dataset siap (cache browser)" : data.source === "uncached" ? "Dataset siap (cache tidak tersedia)" : "Dataset siap (API)",
           loading: false,
         });
-        this.map
-          .stop()
-          .fitBounds(jakarta, { padding: [24, 24], animate: false });
         this.queue();
         return;
       }
@@ -301,6 +322,23 @@ export class Atlas {
             omitted: Math.max(0, data.total - this.polygons.size),
             renderMs: performance.now() - start,
           });
+          const revision = this.revision;
+          requestAnimationFrame(() => {
+            if (this.disposed || revision !== this.revision) return;
+            this.dropPreview();
+            const canvas = this.host.querySelector<HTMLCanvasElement>(".leaflet-overlay-pane canvas");
+            if (!canvas || !this.version) return;
+            const rect = canvas.getBoundingClientRect();
+            const host = this.host.getBoundingClientRect();
+            const corner = (x: number, y: number): [number, number] => {
+              const { lat, lng } = this.map.containerPointToLatLng([x - host.left, y - host.top]);
+              return [lat, lng];
+            };
+            const { lat, lng } = this.map.getCenter();
+            void writePreview(canvas, { center: [lat, lng], zoom: this.map.getZoom(),
+              bounds: [corner(rect.left, rect.bottom), corner(rect.right, rect.top)] },
+              this.version, () => !this.disposed && revision === this.revision);
+          });
           break;
         }
       }
@@ -308,6 +346,7 @@ export class Atlas {
     worker.postMessage({ kind: "load", generation, force } satisfies Command);
   }
   cancel() {
+    this.dropPreview();
     this.pending?.terminate();
     this.pending = undefined;
     this.patch({ loading: false, status: "Pemuatan dibatalkan" });
@@ -323,6 +362,7 @@ export class Atlas {
     } satisfies Command);
   }
   queue = () => {
+    this.revision++;
     const center = this.map.getCenter();
     this.host.dataset.center = `${center.lat},${center.lng}`;
     clearTimeout(this.timer);
@@ -381,6 +421,10 @@ export class Atlas {
     this.ask({ kind: "fit", zone: value });
     this.queue();
   }
+  focusJakarta() {
+    this.latest.delete("fit");
+    this.map.stop().fitBounds(jakarta, { padding: [24, 24], animate: false });
+  }
   clear() {
     this.selected = null;
     this.picking = false;
@@ -414,8 +458,16 @@ export class Atlas {
     for (const layer of this.polygons.values()) layer.remove();
     this.polygons.clear();
   }
+  private dropPreview() {
+    if (!this.preview) return;
+    this.preview.remove();
+    this.preview = undefined;
+    URL.revokeObjectURL(this.previewUrl);
+    this.patch({ preview: false });
+  }
   dispose() {
     this.disposed = true;
+    this.dropPreview();
     this.active?.terminate();
     this.pending?.terminate();
     this.resize.disconnect();

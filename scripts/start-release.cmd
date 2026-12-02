@@ -5,8 +5,8 @@ if exist "app.env.cmd" call ".\app.env.cmd"
 if not defined PORT set "PORT=8080"
 if not defined LOG_LEVEL set "LOG_LEVEL=info"
 if not defined MAX_EXPORTS set "MAX_EXPORTS=2"
-if not defined DB_PATH if exist "..\data\polygon.db" set "DB_PATH=..\data\polygon.db"
-if not defined DB_PATH set "DB_PATH=..\..\data\polygon.db"
+if not defined DB_PATH if exist ".\polygon.db" set "DB_PATH=.\polygon.db"
+if not defined DB_PATH set "DB_PATH=.\polygon.db"
 if not exist "%DB_PATH%" (
   echo Database tidak ditemukan. Atur DB_PATH di app.env.cmd. 1>&2
   exit /b 1

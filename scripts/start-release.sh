@@ -2,8 +2,8 @@
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
 
-default_db=../data/polygon.db
-if [[ ! -f $default_db && -f ../../data/polygon.db ]]; then default_db=../../data/polygon.db; fi
+default_db=./polygon.db
+if [[ ! -f $default_db && -f ./polygon.db ]]; then default_db=./polygon.db; fi
 if [[ -f ./app.env ]]; then
   source ./app.env
 fi

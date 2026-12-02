@@ -4,6 +4,7 @@ import { parse } from "wellknown";
 import type { Bounds, Item, Meta, Position, Query, Reply } from "../types/map";
 
 type Geometry = Float64Array[][];
+export type ParsedGeometry = { items: Item[]; geometry: Map<number, Geometry> };
 function unpack(part: Float64Array[]): Position[][] {
   return part.map((ring) => {
     const points: Position[] = [];
@@ -121,12 +122,29 @@ export class Spatial {
       }),
     );
     this.geometry.set(meta.dataId, parts);
-    this.items.set(meta.dataId, item);
-    const code = meta.code.toUpperCase();
+    this.register(item);
+  }
+  private register(item: Item) {
+    this.items.set(item.dataId, item);
+    const code = item.code.toUpperCase();
     const list = this.codes.get(code) ?? [];
     list.push(item);
     this.codes.set(code, list);
-    this.zones.add(meta.znoCode);
+    this.zones.add(item.znoCode);
+  }
+  snapshot(): ParsedGeometry {
+    return { items: [...this.items.values()], geometry: this.geometry };
+  }
+  static restore(snapshot: ParsedGeometry) {
+    const spatial = new Spatial();
+    if (!(snapshot.geometry instanceof Map) || snapshot.geometry.size !== snapshot.items.length) throw Error("Cache geometri tidak lengkap");
+    spatial.geometry = snapshot.geometry;
+    for (const item of snapshot.items) {
+      if (!spatial.geometry.has(item.dataId)) throw Error("Cache polygon tidak lengkap");
+      spatial.register(item);
+    }
+    spatial.finish();
+    return spatial;
   }
   finish() {
     this.tree.load([...this.items.values()]);

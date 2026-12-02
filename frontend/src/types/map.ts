@@ -39,7 +39,7 @@ export type Command =
 export type Message =
   | ((
       | { kind: "progress"; bytes: number }
-      | { kind: "ready"; count: number; zones: string[]; elapsed: number; source: "api" | "cache" | "uncached" }
+      | { kind: "ready"; count: number; zones: string[]; elapsed: number; version: string | null; source: "api" | "cache" | "uncached" }
       | { kind: "error"; message: string }
     ) & { generation: number })
   | (Reply & { generation: number; requestId: number; elapsed: number });

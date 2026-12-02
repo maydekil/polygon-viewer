@@ -263,6 +263,11 @@ output,
   background: white;
   box-shadow: 0 2px 12px #17203319;
 }
+.map-loading.with-preview {
+  place-items: end center;
+  padding-bottom: 32px;
+  background: transparent;
+}
 .map-loading-label small {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
